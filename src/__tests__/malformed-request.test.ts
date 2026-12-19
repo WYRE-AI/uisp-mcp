@@ -10,7 +10,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { connect, createServer as createNetServer } from 'node:net';
 import type { Server } from 'node:http';
-import { startHttpServer } from '../http.js';
+import { startHttpTransport } from '../http.js';
 
 let server: Server;
 let port: number;
@@ -34,7 +34,7 @@ beforeAll(async () => {
   process.env.MCP_ALLOW_INSECURE_DEV = '1';
   delete process.env.CONDUIT_S2S_SECRET;
   delete process.env.AUTH_MODE;
-  const started = (await startHttpServer()) as unknown as Server & { server?: Server; httpServer?: Server };
+  const started = (await startHttpTransport()) as unknown as Server & { server?: Server; httpServer?: Server };
   // Some transports return a wrapper that holds the listener.
   server = started.server ?? started.httpServer ?? started;
 });
