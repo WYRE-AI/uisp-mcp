@@ -8,7 +8,7 @@ Per-version release notes for tagged releases are published on the [GitHub Relea
 
 ### Security
 
-- The HTTP transport refuses to start when `CONDUIT_S2S_SECRET` is empty or a known placeholder (CWE-306). `MCP_ALLOW_INSECURE_DEV=1` does not allow placeholder secrets. `/health` and `/healthz` no longer read or report credentials.
+- The HTTP transport refuses to start when `CONDUIT_S2S_SECRET` is empty or a known placeholder (CWE-306), except that an empty secret is allowed for local development with `MCP_ALLOW_INSECURE_DEV=1`. `MCP_ALLOW_INSECURE_DEV=1` does not allow placeholder secrets. `/health` and `/healthz` no longer read or report credentials.
 
 - Bump vite to 7.3.8 (via vitest ^3.2.4) to fix CVE-2026-140097 / GHSA-p4f5-76q4-ffq7 in the dev server (WYREAI-2194).
 
