@@ -510,6 +510,10 @@ describe('HTTP /mcp authentication', () => {
       expect(response.body).not.toContain(S2S_SECRET);
       expect(response.body).not.toContain(ENV_API_KEY);
       expect(response.body).not.toContain(ENV_BASE_URL);
+
+      const head = await sendHttp({ port: server.port, method: 'HEAD', path });
+      expect(head.status).toBe(200);
+      expect(head.body).toBe('');
     }
     expect(getCredentialsMock).not.toHaveBeenCalled();
   });

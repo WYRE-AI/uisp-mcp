@@ -158,9 +158,9 @@ export async function startHttpTransport(): Promise<HttpServer> {
     // mode credentials arrive per-request via X-UISP-Api-Key and
     // X-UISP-Base-URL, not at startup. This handler must not read vendor
     // credentials.
-    if (req.method === 'GET' && (url.pathname === '/health' || url.pathname === '/healthz')) {
+    if ((req.method === 'GET' || req.method === 'HEAD') && (url.pathname === '/health' || url.pathname === '/healthz')) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ status: 'ok' }));
+      res.end(req.method === 'HEAD' ? undefined : JSON.stringify({ status: 'ok' }));
       return;
     }
 

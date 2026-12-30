@@ -161,8 +161,11 @@ docker run \
 
 Compose refuses to start when `CONDUIT_S2S_SECRET` is unset. The gateway service sets `AUTH_MODE=gateway`, does not inject `UISP_API_KEY` or `UISP_BASE_URL`, and publishes `127.0.0.1:8080:8080`. Generate the secret with `openssl rand -hex 32`; a placeholder such as `changeme` or `your-s2s-secret` is refused at startup.
 
+If an existing Conduit gateway will call this connector, first export the secret already provisioned for the `uisp` connector on that gateway. The commands below reuse it and generate a new secret only when `CONDUIT_S2S_SECRET` is unset or empty. Exporting makes the same secret available to the signed-request example under [HTTP authentication](#http-authentication). If you change the secret, update the gateway to match and confirm that a signed `/mcp` request through the gateway does not return 401.
+
 ```bash
-CONDUIT_S2S_SECRET="$(openssl rand -hex 32)" docker compose up
+export CONDUIT_S2S_SECRET="${CONDUIT_S2S_SECRET:-$(openssl rand -hex 32)}"
+docker compose up
 ```
 
 Single-tenant HTTP (`AUTH_MODE=env`) still requires the S2S secret, then uses `UISP_API_KEY` and `UISP_BASE_URL`. It is separate from the gateway Compose service above.
