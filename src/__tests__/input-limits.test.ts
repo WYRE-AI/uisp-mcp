@@ -8,7 +8,7 @@ import { request as httpRequest, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as tools from '../tools/index.js';
-import { startHttpServer } from '../http.js';
+import { startHttpTransport } from '../http.js';
 import {
   MAX_REQUEST_BODY_BYTES,
   MAX_TOOL_INPUT_ELEMENTS,
@@ -93,7 +93,7 @@ function post(port: number, headers: Record<string, string>, body: string) {
 }
 
 async function listen(): Promise<number> {
-  const server = startHttpServer();
+  const server = await startHttpTransport();
   servers.push(server);
   if (!server.listening) await new Promise<void>((r) => server.once('listening', () => r()));
   return (server.address() as AddressInfo).port;
