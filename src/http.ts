@@ -6,11 +6,49 @@ import { logger } from './utils/logger.js';
 import { MAX_REQUEST_BODY_BYTES } from './input-limits.js';
 import { verifyS2sHeader, S2S_HEADER } from './s2s-verify.js';
 
+const MIN_S2S_SECRET_LENGTH = 32;
+const PLACEHOLDER_SECRETS = new Set([
+  'replace-with-a-real-secret',
+  'your-s2s-secret',
+  'your-secret',
+  'changeme',
+  'change-me',
+  'placeholder',
+  'secret',
+  'example',
+  'replace-me',
+  's2s-secret',
+]);
+
+function refuseStart(reason: string): never {
+  console.error(`Refusing to start HTTP transport: ${reason}`);
+  process.exit(1);
+}
+
 export function startHttpServer(): HttpServer {
-  const S2S_SECRET = process.env.CONDUIT_S2S_SECRET || '';
+  const authMode = process.env.AUTH_MODE || 'env';
+  if (authMode !== 'env' && authMode !== 'gateway') {
+    refuseStart('Invalid AUTH_MODE. Expected "env" or "gateway".');
+  }
+  const isGatewayMode = authMode === 'gateway';
+
+  const s2sSecret = (process.env.CONDUIT_S2S_SECRET ?? '').trim();
+  if (PLACEHOLDER_SECRETS.has(s2sSecret.toLowerCase())) {
+    refuseStart('CONDUIT_S2S_SECRET is a known placeholder.');
+  }
+  if (s2sSecret && s2sSecret.length < MIN_S2S_SECRET_LENGTH) {
+    refuseStart(`CONDUIT_S2S_SECRET is shorter than ${MIN_S2S_SECRET_LENGTH} characters after trimming.`);
+  }
+  const insecureDev = !s2sSecret && process.env.MCP_ALLOW_INSECURE_DEV === '1';
+  if (!s2sSecret && !insecureDev) {
+    refuseStart('CONDUIT_S2S_SECRET is empty. Set it or use MCP_ALLOW_INSECURE_DEV=1 for local development only.');
+  }
+  if (insecureDev) {
+    console.warn('Local development only: /mcp accepts unsigned requests on 127.0.0.1.');
+  }
+
   const port = parseInt(process.env.MCP_HTTP_PORT || '8080', 10);
-  const host = process.env.MCP_HTTP_HOST || '0.0.0.0';
-  const isGatewayMode = process.env.AUTH_MODE === 'gateway';
+  const host = insecureDev ? '127.0.0.1' : process.env.MCP_HTTP_HOST || '0.0.0.0';
 
   const httpServer = createHttpServer(async (req, res) => {
     // Only the path is used, so parse against a fixed base rather than the
@@ -51,7 +89,7 @@ export function startHttpServer(): HttpServer {
       return;
     }
 
-    if (S2S_SECRET && !verifyS2sHeader(req.headers[S2S_HEADER] as string | undefined, S2S_SECRET)) {
+    if (!insecureDev && !verifyS2sHeader(req.headers[S2S_HEADER] as string | undefined, s2sSecret)) {
       res.writeHead(401, { 'Content-Type': 'application/json' });
       res.end(
         JSON.stringify({
