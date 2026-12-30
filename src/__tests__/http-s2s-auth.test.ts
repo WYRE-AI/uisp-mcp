@@ -405,6 +405,31 @@ describe('HTTP /mcp authentication', () => {
     }
   });
 
+  it('verifies HMAC with the unmodified secret when it has surrounding whitespace', async () => {
+    const secret = `  \t${S2S_SECRET} \n`;
+    process.env.CONDUIT_S2S_SECRET = secret;
+    const server = await listen();
+    const listTools = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
+    const send = (signingSecret: string) => sendHttp({
+      port: server.port,
+      method: 'POST',
+      path: '/mcp',
+      headers: mcpHeaders({
+        'x-gateway-s2s': mintS2sHeader(signingSecret),
+        'x-uisp-api-key': HEADER_API_KEY,
+        'x-uisp-base-url': HEADER_BASE_URL,
+      }),
+      body: listTools,
+    });
+
+    const exact = await send(secret);
+    expect(exact.status).toBe(200);
+
+    const trimmed = await send(secret.trim());
+    expect(trimmed.status).toBe(401);
+    expect(trimmed.body).toContain('X-Gateway-S2S');
+  });
+
   it('returns 401 in gateway mode without credential headers and does not use env credentials', async () => {
     const server = await listen();
     const response = await sendHttp({

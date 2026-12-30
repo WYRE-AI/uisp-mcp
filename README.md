@@ -26,7 +26,7 @@ Copy [`.env.example`](.env.example) and set the variables below.
 | `UISP_BASE_URL` | For stdio and `AUTH_MODE=env`. Base URL of the UISP instance, e.g. `https://uisp.example.com`. |
 | `MCP_TRANSPORT` | `stdio` (default) or `http`. |
 | `AUTH_MODE` | `gateway` (Docker image and Compose) or `env` (default when unset). Gateway mode requires `X-UISP-Api-Key` and `X-UISP-Base-URL` on each `/mcp` request and never falls back to `UISP_*`. `env` uses those variables only after S2S auth succeeds. Stdio ignores this and reads `UISP_*` from the environment. |
-| `CONDUIT_S2S_SECRET` | Yes for HTTP. Service-to-service secret. The HTTP server logs an error and exits non-zero when this is empty or a known placeholder (`changeme`, `secret`, `replace-me`, `replace-with-a-real-secret`, `your-s2s-secret`, and the other example values). Generate one with `openssl rand -hex 32`. Compose will not start without it. The value is never logged. |
+| `CONDUIT_S2S_SECRET` | Yes for HTTP. Service-to-service secret. The HTTP server logs an error and exits non-zero when this is missing, empty, whitespace-only, or a known placeholder (`changeme`, `secret`, `replace-me`, `replace-with-a-real-secret`, `your-s2s-secret`, and the other example values). Generate one with `openssl rand -hex 32`. Compose will not start without it. The value is never logged. |
 | `MCP_ALLOW_INSECURE_DEV` | Set to exactly `1` only for local development to start HTTP without `CONDUIT_S2S_SECRET`. The process logs a warning, does not enforce `X-Gateway-S2S`, and binds `127.0.0.1` only. A non-loopback `MCP_HTTP_HOST` refuses to start. A known placeholder secret still refuses to start. |
 | `MCP_HTTP_HOST` | Bind address when a real `CONDUIT_S2S_SECRET` is set. Unset keeps `0.0.0.0`, the historical container bind. The image and Compose set `0.0.0.0` inside the container. With no secret, the dev bypass binds `127.0.0.1` only. |
 | `MCP_HTTP_PORT` | HTTP port. Defaults to `8080`. |
@@ -36,7 +36,7 @@ Copy [`.env.example`](.env.example) and set the variables below.
 
 ### HTTP authentication
 
-With `MCP_TRANSPORT=http` and `CONDUIT_S2S_SECRET` set, every `/mcp` request must include `X-Gateway-S2S`. The check is `verifyS2sHeader` in [`src/s2s-verify.ts`](src/s2s-verify.ts): the header value is `t=<unix seconds>,v1=<hex>`, where the hex is HMAC-SHA256 of the literal string `t=<unix seconds>` keyed with `CONDUIT_S2S_SECRET` (64 lowercase hex characters). The timestamp must be within 300 seconds of the server clock. A missing or invalid header is HTTP 401, before vendor credentials are read.
+With `MCP_TRANSPORT=http` and `CONDUIT_S2S_SECRET` set, every `/mcp` request must include `X-Gateway-S2S`. The check is `verifyS2sHeader` in [`src/s2s-verify.ts`](src/s2s-verify.ts): the header value is `t=<unix seconds>,v1=<hex>`, where the hex is HMAC-SHA256 of the literal string `t=<unix seconds>` keyed with `CONDUIT_S2S_SECRET` (64 lowercase hex characters). Both the server and the signing command below use the exact value of `CONDUIT_S2S_SECRET`, preserving any leading or trailing whitespace. Whitespace is ignored only to detect an empty or whitespace-only secret, which prevents startup, and to detect known placeholders. The timestamp must be within 300 seconds of the server clock. A missing or invalid header is HTTP 401, before vendor credentials are read.
 
 ```bash
 TS=$(date +%s)

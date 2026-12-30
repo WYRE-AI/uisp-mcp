@@ -81,11 +81,14 @@ function isLoopbackBindHost(host: string): boolean {
  * flag may bypass, and that bypass does not check X-Gateway-S2S.
  */
 function resolveS2sSecret(env: NodeJS.ProcessEnv = process.env): { secret: string; insecureDev: boolean } {
-  const raw = (env.CONDUIT_S2S_SECRET ?? '').trim();
-  if (raw && KNOWN_PLACEHOLDER_SECRETS.has(raw.toLowerCase())) {
+  const raw = env.CONDUIT_S2S_SECRET ?? '';
+  // Trim only to detect empty secrets and known placeholders. HMAC verification
+  // must use the original value, exactly as the client signs with it.
+  const trimmed = raw.trim();
+  if (trimmed && KNOWN_PLACEHOLDER_SECRETS.has(trimmed.toLowerCase())) {
     refuseStart(PLACEHOLDER_S2S_SECRET_ERROR);
   }
-  if (raw) return { secret: raw, insecureDev: false };
+  if (trimmed) return { secret: raw, insecureDev: false };
   if (env.MCP_ALLOW_INSECURE_DEV === '1') {
     return { secret: '', insecureDev: true };
   }
