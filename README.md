@@ -2,6 +2,26 @@
 
 MCP server for [Ubiquiti UISP](https://www.ui.com/software/uisp/)'s REST API (`/nms/api/v2.1`) - sites, devices, outages (the alerting surface), the event/audit log, data links, gateways, background tasks, available firmware, and speed tests across a UISP network/ISP-management instance - for AI assistants and the WYRE Conduit gateway.
 
+## Deployment models
+
+### Behind Conduit (supported)
+
+Conduit runs uisp-mcp as a container sidecar and calls it through the Conduit gateway. The gateway signs every `/mcp` request with `X-Gateway-S2S`. Behind Conduit, CONDUIT_S2S_SECRET is the per-vendor key Conduit issues, not a shared master secret. This is the supported production path.
+
+### Self-hosted Node container (supported, with S2S)
+
+Set `MCP_TRANSPORT=http` and `CONDUIT_S2S_SECRET`. Use `AUTH_MODE=env` with `UISP_API_KEY` and `UISP_BASE_URL`, or `AUTH_MODE=gateway` for per-request credentials. Every `/mcp` request must carry a valid `X-Gateway-S2S` header signed with `CONDUIT_S2S_SECRET`. A missing or invalid header returns 401.
+
+The HTTP server requires `CONDUIT_S2S_SECRET` to contain at least 32 characters after trimming whitespace. For local development only, `MCP_ALLOW_INSECURE_DEV=1` permits a missing or empty secret. Known placeholders and short non-empty secrets always prevent startup. Use `/health` for a health check (no credentials required).
+
+### Self-hosted Cloudflare Worker
+
+Not supported. This repo does not ship a Cloudflare Workers entry.
+
+### Durable Objects
+
+This repo does not ship a Durable Object entry.
+
 ## Authentication
 
 UISP authenticates with a static **account token**, generated in the UISP console under **Settings -> Users -> API tokens** (tokens can be issued in read-only or read/write mode - issue a read-only token for this connector). UISP has **no shared multi-tenant endpoint**: every deployment, including Ubiquiti's own hosted-cloud tier, runs at its own instance FQDN, so this connector requires **both** a token and a base URL. The token is sent as the `x-auth-token` header to `<base URL>/nms/api/v2.1/...`. In gateway mode both arrive per-request via the `X-UISP-Api-Key` and `X-UISP-Base-URL` headers; in local/stdio mode they're read once from `UISP_API_KEY` and `UISP_BASE_URL`.
@@ -23,13 +43,14 @@ This connector was built directly against UISP's own generated OpenAPI/Swagger s
 | `UISP_API_KEY` | Account token issued by the UISP console. |
 | `UISP_BASE_URL` | Base URL of the UISP instance, e.g. `https://uisp.example.com`. |
 | `MCP_TRANSPORT` | `stdio` (default) or `http`. |
-| `AUTH_MODE` | `env` (default, reads the vars above) or `gateway` (credentials arrive per-request via the `X-UISP-Api-Key` / `X-UISP-Base-URL` headers, injected by the Conduit gateway). |
-| `CONDUIT_S2S_SECRET` | When set, the HTTP transport requires a valid `X-Gateway-S2S` header (Conduit sidecar auth) on every `/mcp` request. |
+| `AUTH_MODE` | `env` (default, reads the vars above) or `gateway` (credentials arrive per-request via the `X-UISP-Api-Key` / `X-UISP-Base-URL` headers, injected by the Conduit gateway). An unset or empty value defaults to `env`. Other values prevent HTTP startup. |
+| `CONDUIT_S2S_SECRET` | Signing key required for HTTP outside local development. Minimum 32 characters after trimming whitespace. The stdio transport does not use it. |
+| `MCP_ALLOW_INSECURE_DEV` | Set to `1` only for local development. With an empty key, this allows unsigned requests and forces the listener to `127.0.0.1` regardless of `MCP_HTTP_HOST`. With a real key, signatures remain required. |
 | `LOG_LEVEL` | `debug` \| `info` (default) \| `warn` \| `error`. |
 
 ### Request limits
 
-- HTTP request bodies are capped at 256 KiB (262144 bytes). After the `X-Gateway-S2S` check passes, a `Content-Length` above the cap returns 413 with a JSON-RPC error; bodies without `Content-Length` are capped by the MCP SDK transport. Unauthenticated requests still get 401 first.
+- HTTP request bodies are capped at 256 KiB (262144 bytes). After the `X-Gateway-S2S` check passes, a `Content-Length` above the cap returns 413 with a JSON-RPC error; bodies without `Content-Length` are capped by the MCP SDK transport. Missing or invalid signatures return 401 before the size check.
 - `tools/call` arguments are capped at 10,000 elements (every array item and object key at any depth). Larger inputs return an `isError` tool result and are never dispatched.
 
 These limits address CVE-2026-111768 / GHSA-46jr-4wx8-v453 (memory exhaustion during validation) and GHSA-f897-62hf-6gxq (no request body / batch cap).
@@ -124,7 +145,9 @@ npm run lint   # tsc --noEmit
 
 ## Docker
 
+Export `CONDUIT_S2S_SECRET` in your shell and configure your client to sign requests with the same key.
+
 ```bash
 docker build -t uisp-mcp .
-docker run -p 8080:8080 -e UISP_API_KEY=... -e UISP_BASE_URL=https://uisp.example.com uisp-mcp
+docker run -p 8080:8080 -e AUTH_MODE=env -e CONDUIT_S2S_SECRET -e UISP_API_KEY=... -e UISP_BASE_URL=https://uisp.example.com uisp-mcp
 ```
