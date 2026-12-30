@@ -8,7 +8,7 @@ Per-version release notes for tagged releases are published on the [GitHub Relea
 
 ### Security
 
-- Pin both Dockerfile stages (builder and production) to `node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33` to move off Node 26.8.1, which is affected by CVE-2026-143945.
+- Pin both Dockerfile stages (builder and production) to `node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33` to replace the floating `node:26-alpine` base. Production currently runs Node 20.20.2, which is affected by CVE-2026-143945.
 - Bump vite to 7.3.8 (via vitest ^3.2.4) to fix CVE-2026-140097 / GHSA-p4f5-76q4-ffq7 in the dev server (WYREAI-2194).
 
 ### Fixed
